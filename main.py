@@ -853,9 +853,36 @@ async def process_card(cc, mes, ano, cvv, site_url, proxy_str) -> CheckResult:
 
     except Exception as e:
         return CheckResult(False, f"Flow error: {str(e)}", gateway, total_price, currency)
+import os
+from fastapi import Request
+from fastapi.responses import JSONResponse
+
+API_KEY = os.environ.get("API_KEY", "").strip()
+ALLOWED_IPS = [x.strip() for x in os.environ.get("ALLOWED_IPS", "").split(",") if x.strip()]
 
 # ─── FastAPI app ─────────────────────────────────────────────────────────────
 app = FastAPI(title="Shopify Checker")
+
+@app.middleware("http")
+async def _auth(request: Request, call_next):
+    # /health must stay open for Railway's health checks
+    if request.url.path == "/health":
+        return await call_next(request)
+
+    # Layer 1: API key
+    if API_KEY:
+        if request.headers.get("x-api-key") != API_KEY:
+            return JSONResponse({"error": "unauthorized"}, status_code=401)
+
+    # Layer 2: IP allowlist (only fires if ALLOWED_IPS is non-empty)
+    if ALLOWED_IPS:
+        # Railway passes the real caller IP in x-forwarded-for
+        fwd = request.headers.get("x-forwarded-for", "")
+        caller_ip = fwd.split(",")[0].strip() if fwd else (request.client.host if request.client else "")
+        if caller_ip not in ALLOWED_IPS:
+            return JSONResponse({"error": "forbidden"}, status_code=403)
+
+    return await call_next(request)
 
 def _init_sems():
     global _worker_sem

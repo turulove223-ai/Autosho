@@ -888,7 +888,7 @@ def _init_sems():
     global _worker_sem
     if _worker_sem is None:
         _worker_sem = asyncio.Semaphore(MAX_WORKERS)
-
+@app.get("/shopify")
 @app.get("/")
 async def handle_check(request: Request):
     _init_sems()

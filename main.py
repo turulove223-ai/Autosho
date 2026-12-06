@@ -869,11 +869,11 @@ async def _auth(request: Request, call_next):
     if request.url.path == "/health":
         return await call_next(request)
 
-    # Layer 1: API key
+        # Layer 1: API key (accepts header or URL param)
     if API_KEY:
-        if request.headers.get("x-api-key") != API_KEY:
+        provided_key = request.headers.get("x-api-key") or request.query_params.get("key")
+        if provided_key != API_KEY:
             return JSONResponse({"error": "unauthorized"}, status_code=401)
-
     # Layer 2: IP allowlist (only fires if ALLOWED_IPS is non-empty)
     if ALLOWED_IPS:
         # Railway passes the real caller IP in x-forwarded-for
